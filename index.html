@@ -52,7 +52,7 @@
         const bytes = atob(code.replaceAll('-', '+').replaceAll('_', '/'));
         const raw = Uint8Array.from(bytes, c => c.charCodeAt(0));
         const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
-        const response = await fetch('./show.bin?v=514e910109c05621');
+        const response = await fetch('./show.bin?v=8b6955317963476d');
         if (!response.ok) throw new Error();
         const payload = new Uint8Array(await response.arrayBuffer());
         const zip = await crypto.subtle.decrypt(
