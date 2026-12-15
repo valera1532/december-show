@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="theme-color" content="#01032d">
+  <link rel="icon" href="data:,">
+  <title>Итоги года</title>
+  <style>
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at 60% 40%, #0c2e8b, #01032d 72%);
+      color: #fff;
+      font: 500 18px/1.5 system-ui, sans-serif;
+      height: 100dvh;
+      display: grid;
+      place-items: center;
+    }
+    main { padding: 24px; text-align: center; max-width: 32ch; }
+    p { margin: 12px 0; }
+    span { display: block; font-size: 64px; color: #cceaff; text-shadow: 0 0 32px #6acbff; }
+    button { font: inherit; border: 0; padding: 10px 24px; border-radius: 32px; cursor: pointer; }
+    iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }
+    @media (prefers-reduced-motion: no-preference) {
+      .opening span { animation: glow 1.3s infinite alternate; }
+      @keyframes glow { to { opacity: .55; transform: rotate(30deg); } }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <span aria-hidden="true">❄</span>
+    <p role="status">Для просмотра откройте полную ссылку от ведущего.</p>
+    <noscript>Для показа нужен JavaScript.</noscript>
+    <button hidden>Повторить</button>
+  </main>
+  <script>
+    const main = document.querySelector('main');
+    const message = main.querySelector('p');
+    const retry = main.querySelector('button');
+    retry.onclick = () => location.reload();
+    window.onhashchange = () => location.reload();
+
+    async function openShow() {
+      const code = location.hash.slice(1);
+      if (!/^[\w-]{43}$/.test(code)) return;
+      main.classList.add('opening');
+      message.textContent = 'Загружаем презентацию…';
+      try {
+        const bytes = atob(code.replaceAll('-', '+').replaceAll('_', '/'));
+        const raw = Uint8Array.from(bytes, c => c.charCodeAt(0));
+        const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+        const response = await fetch('./show.bin?v=83a8e46e827575a9');
+        if (!response.ok) throw new Error();
+        const payload = new Uint8Array(await response.arrayBuffer());
+        const zip = await crypto.subtle.decrypt(
+          { name: 'AES-GCM', iv: payload.subarray(0, 12) }, key, payload.subarray(12)
+        );
+        const stream = new Blob([zip]).stream().pipeThrough(new DecompressionStream('gzip'));
+        const frame = document.createElement('iframe');
+        frame.id = 'showcase';
+        frame.title = 'Презентация';
+        frame.allowFullscreen = true;
+        frame.srcdoc = await new Response(stream).text();
+        frame.onload = () => {
+          main.remove();
+          frame.contentWindow.focus();
+        };
+        document.body.append(frame);
+      } catch (error) {
+        main.classList.remove('opening');
+        if (error.name === 'OperationError') {
+          message.textContent = 'Ссылка не подходит. Запросите у ведущего актуальную ссылку.';
+        } else {
+          message.textContent = 'Не удалось открыть презентацию. Проверьте соединение и попробуйте ещё раз в современном браузере.';
+          retry.hidden = false;
+        }
+      }
+    }
+    openShow();
+  </script>
+</body>
+</html>
